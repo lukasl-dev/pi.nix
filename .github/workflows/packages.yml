@@ -37,7 +37,14 @@ jobs:
           name: pi
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
       - name: Generate update
-        run: nix run .#sync --accept-flake-config
+        env:
+          PREVIOUS_VERSION: ${{ steps.base.outputs.version }}
+        run: |
+          nix run .#sync --accept-flake-config
+          version=$(jq -er .rev VERSION.json)
+          if [[ "$version" != "$PREVIOUS_VERSION" ]]; then
+            nix run path:.#regenerate-models --accept-flake-config
+          fi
       - name: Check generated paths
         run: bash .github/scripts/publish-update.sh check package
       - name: Run security scans
@@ -51,7 +58,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.repository.default_branch }}
           BASE: ${{ steps.base.outputs.sha }}
-          PREVIOUS_VERSION: ${{ steps.base.outputs.version }}
         run: |
           gh auth setup-git
           bash .github/scripts/publish-update.sh publish package

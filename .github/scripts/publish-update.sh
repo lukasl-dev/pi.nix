@@ -12,6 +12,12 @@ case "$lane" in
       coding-agent/bun.nix
       coding-agent/install-lock
     )
+    # A release and its model catalog must build and publish together.
+    version=$(jq -er .rev VERSION.json)
+    base_version=$(git show HEAD:VERSION.json | jq -er .rev)
+    if [[ "$version" != "$base_version" ]]; then
+      paths+=(ai)
+    fi
     ;;
   models)
     paths=(ai)
@@ -35,6 +41,12 @@ while IFS= read -r -d '' path; do
   case "$lane:$path" in
     package:VERSION.json | package:package-lock.json | package:bun.lock | \
       package:coding-agent/bun.nix | package:coding-agent/install-lock/* | models:ai/*)
+      ;;
+    package:ai/*)
+      if [[ "$version" == "$base_version" ]]; then
+        printf 'Model data may only change with a package version bump: %q\n' "$path" >&2
+        exit 1
+      fi
       ;;
     *)
       printf 'Unexpected changed path: %q\n' "$path" >&2
@@ -70,9 +82,7 @@ tag=
 if [[ "$lane" == models ]]; then
   git commit -m 'Update models'
 else
-  : "${PREVIOUS_VERSION:?}"
-  version=$(jq -er .rev VERSION.json)
-  if [[ "$version" != "$PREVIOUS_VERSION" ]]; then
+  if [[ "$version" != "$base_version" ]]; then
     git commit -m "Update pi to $version"
     if [[ -z $(git ls-remote --tags --refs origin "refs/tags/$version") ]]; then
       git tag -a "$version" -m "$version"
