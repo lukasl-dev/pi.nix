@@ -4,9 +4,15 @@
 # before generating lockfiles. Remove each block once upstream makes it redundant.
 pkgs.writeShellApplication {
   name = "pi-patch";
+  runtimeInputs = [ pkgs.nodejs ];
   text = # bash
     ''
-      # nothing to patch here
-      :
+      # Miniflare pins ws to 8.21.0, so audit fix cannot resolve
+      # GHSA-37g9-w4hg-h9qr in the Pi 1.8.0 workspace. Scope the override to
+      # this release so it cannot hide a newer upstream dependency update.
+      version=$(node -p 'require("./packages/coding-agent/package.json").version')
+      if [[ "$version" == 1.8.0 ]]; then
+        npm pkg set overrides.ws=8.23.0
+      fi
     '';
 }
