@@ -13,6 +13,8 @@ pkgs.writeShellApplication {
       version=$(node -p 'require("./packages/coding-agent/package.json").version')
       if [[ "$version" == 1.8.0 ]]; then
         npm pkg set overrides.ws=8.23.0
+        # The exact runtime pin blocks npm from applying GHSA-3924-r96c-gp9w's fix.
+        npm pkg set dependencies.minimatch=11.0.10 --workspace=packages/coding-agent
       fi
     '';
 }
