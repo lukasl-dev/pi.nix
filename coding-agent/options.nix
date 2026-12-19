@@ -57,8 +57,10 @@ in
               )
             '';
         description = ''
-          Additional permissions passed to jail.nix when wrapping pi. The
-          default allows model API access and mounts the runtime working
+          Setting this option replaces the default jail.nix permissions.
+          Use `jail.extraPermissions` to extend them instead.
+
+          The default allows model API access and mounts the runtime working
           directory read-write. On NixOS-WSL, it also exposes WSL's generated
           resolver configuration so DNS works inside the jail.
 
@@ -66,20 +68,18 @@ in
           separately and does not need to be included here. The jail is
           supported only on Linux.
         '';
-        example =
-          lib.literalExpression # nix
-            ''
-              combinators: with combinators; [
-                network
-                mount-cwd
-                (add-pkg-deps [
-                  pkgs.jq
-                  pkgs.gnumake
-                  pkgs.python3
-                ])
-                (try-readonly (noescape "~/.gitconfig"))
-              ]
-            '';
+        example = lib.literalExpression "c: [ c.mount-cwd ]";
+      };
+
+      extraPermissions = lib.mkOption {
+        type = lib.types.functionTo (lib.types.listOf lib.types.raw);
+        default = _: [ ];
+        defaultText = lib.literalExpression "_: [ ]";
+        description = ''
+          Permissions appended to `jail.permissions`, whether it uses the
+          defaults or a custom list.
+        '';
+        example = lib.literalExpression "c: [ (c.add-pkg-deps [ pkgs.jq ]) ]";
       };
     };
 
@@ -488,7 +488,8 @@ in
               '')
               (combinators.try-fwd-env "PI_CODING_AGENT_DIR")
             ];
-            permissions = jail.permissions combinators ++ [ configPermission ];
+            permissions =
+              jail.permissions combinators ++ jail.extraPermissions combinators ++ [ configPermission ];
           in
           jailBuilder "pi" wrapped permissions
         else

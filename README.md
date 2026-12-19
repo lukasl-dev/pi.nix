@@ -216,15 +216,11 @@ always mounted read-write, even when custom permissions are used. The rest of
 the real home directory and host tools outside the package closure remain
 inaccessible.
 
-Additional permissions can be configured when more tools or files are needed.
-The agent configuration directory should not be included here:
+Use `jail.extraPermissions` to expose additional tools or files without
+replacing the defaults:
 
 ```nix
-programs.pi.coding-agent.jail.permissions = combinators: with combinators; [
-  # Keep the default capabilities when replacing the permission list.
-  network
-  mount-cwd
-
+programs.pi.coding-agent.jail.extraPermissions = combinators: with combinators; [
   # Add custom tools and their runtime closures to the jailed PATH.
   (add-pkg-deps [
     pkgs.jq
@@ -240,9 +236,11 @@ programs.pi.coding-agent.jail.permissions = combinators: with combinators; [
 `add-pkg-deps` is the preferred way to provide compilers, language runtimes,
 build tools, and other commands. Each package's `bin` directory is added to
 `PATH`, and the package's runtime closure is made available inside the jail.
-Because assigning `jail.permissions` replaces its default value, retain
-`network` and `mount-cwd` when those capabilities are wanted. On NixOS-WSL,
-also retain `(try-readonly "/mnt/wsl/resolv.conf")` if DNS is needed.
+
+To replace the defaults, set `jail.permissions` instead. For example,
+`jail.permissions = c: [ c.mount-cwd ];` keeps the working directory writable
+without granting network access. If you set both options, pi appends
+`jail.extraPermissions` to your custom list.
 
 ### Selecting the Bun package
 
@@ -269,6 +267,7 @@ Common options under `programs.pi.coding-agent` / `pi.coding-agent` are listed b
 - `models`
 - `jail.enable`
 - `jail.permissions`
+- `jail.extraPermissions`
 - `extraArgs`
 - `environment`
 - `settings`
