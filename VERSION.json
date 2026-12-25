@@ -1,9 +1,9 @@
 {
-  "rev": "v1.10.0",
-  "hash": "sha256-ip/MzyjVi29f2MoYCYYPIN3UpeUmAElD2U7D/h5A6KE=",
+  "rev": "v1.11.0",
+  "hash": "sha256-mpYCgSricM4sIPjjlb88CszuQAwZXpFoWERLAKnA3MI=",
   "projects": {
     "coding-agent": {
-      "npmDepsHash": "sha256-NxfAH2gzXiDZ1SjGOWaGBiB3EJ2fMinRden39E92TOs="
+      "npmDepsHash": "sha256-ncdD6J+DS10cdmPwrGZtkPYeZQFB2tiOg/Q3WB8We7g="
     }
   }
 }
