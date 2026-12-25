@@ -21,5 +21,10 @@ pkgs.writeShellApplication {
         npm pkg set overrides.marked=18.3.0
         npm pkg set dependencies.marked=18.3.0 --workspace=packages/tui
       fi
+      if [[ "$version" == 1.11.0 ]]; then
+        # Exact pins block the fix for GHSA-rfgr-cjwv-66j6. Patch the
+        # manifests so the generated locks also match the offline builds.
+        npm pkg set dependencies.semver=7.8.6 --workspace=packages/coding-agent --workspace=apps/roam
+      fi
     '';
 }
