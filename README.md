@@ -11,10 +11,7 @@
 
 A Nix flake for [pi](https://github.com/earendil-works/pi), the terminal coding agent.
 
-It provides:
-
-- packages for `nix run` / `nix build`
-- a default npm-built package and an optional Bun-built variant
+- packages for `nix run` and `nix build` (npm by default, Bun if you prefer)
 - NixOS and Home Manager modules
 - an overlay exposing `pkgs.pi-coding-agent` and `pkgs.pi-coding-agent-bun`
 - `lib.mkCodingAgent` for building a configured wrapper
@@ -26,8 +23,6 @@ It provides:
 
 ## Platforms
 
-The flake supports Linux and macOS on the following architectures:
-
 | System | Nixpkgs source | Support |
 | --- | --- | --- |
 | `aarch64-darwin` | `nixos-unstable` | Current |
@@ -35,12 +30,10 @@ The flake supports Linux and macOS on the following architectures:
 | `x86_64-linux` | `nixos-unstable` | Current |
 | `x86_64-darwin` | `nixpkgs-26.05-darwin` | Legacy, through the end of 2026 |
 
-Nixpkgs 26.11 dropped Intel macOS support, while Apple Silicon macOS remains
-supported normally. Intel Macs use Nixpkgs's final supported Darwin branch,
-which receives security fixes through the end of 2026. 
+Nixpkgs 26.11 dropped support for Intel Macs. The last branch to support them
+receives security fixes through the end of 2026.
 
-Consumers may make the primary `nixpkgs` input follow their own current
-Nixpkgs. The dedicated Intel-Darwin input should remain pinned:
+Keep `nixpkgs-x86_64-darwin` pinned. The main input can follow your own Nixpkgs:
 
 ```nix
 inputs.pi.inputs.nixpkgs.follows = "nixpkgs";
@@ -52,19 +45,21 @@ inputs.pi.inputs.nixpkgs.follows = "nixpkgs";
 nix run github:lukasl-dev/pi.nix --accept-flake-config
 ```
 
-Or build it locally:
+Or build the default npm package locally:
 
 ```bash
 nix build .#coding-agent --accept-flake-config
 ```
 
-To build the Bun-based variant instead:
+For the Bun variant:
 
 ```bash
 nix build .#coding-agent-bun --accept-flake-config
 ```
 
 ## Usage
+
+Add pi.nix to your flake inputs:
 
 ```nix
 {
@@ -74,7 +69,11 @@ nix build .#coding-agent-bun --accept-flake-config
 
 ### Binary cache
 
-Build results are pushed to [pi.cachix.org](https://pi.cachix.org), and the Bun toolchain is fetched through the nix-community cache used by `bun2nix`. The flake declares both substituters and public keys via `nixConfig`, so consumers can use `--accept-flake-config` or configure them explicitly:
+Builds go to [pi.cachix.org](https://pi.cachix.org). The Bun toolchain comes
+from the nix-community cache used by `bun2nix`.
+
+The flake lists both caches and their public keys in `nixConfig`. Use
+`--accept-flake-config` or configure them yourself:
 
 ```nix
 nix.settings = {
@@ -169,9 +168,8 @@ pi.package
 
 ### MCP servers
 
-`mcp` accepts an open-ended JSON attribute set matching
-[Pi's `mcp.json` format](https://pi.dev/docs/latest/mcp), without field translation
-or a fixed schema:
+Write [Pi's `mcp.json`](https://pi.dev/docs/latest/mcp) as a Nix attribute set.
+The module neither renames fields nor imposes a schema:
 
 ```nix
 programs.pi.coding-agent.mcp = {
@@ -189,16 +187,19 @@ programs.pi.coding-agent.mcp = {
 };
 ```
 
-Like `settings`, it recursively merges into the agent directory's `mcp.json` on
-each invocation (default `~/.pi/agent`, overridden by
-`environment.PI_CODING_AGENT_DIR`). Declared values win; undeclared servers,
-fields and top-level settings remain. Removing a declaration does not delete its
-persisted value; `{ }` leaves the file untouched.
+On each run, the wrapper recursively merges `mcp` into the agent directory's
+`mcp.json`, just as it does for `settings`. The directory defaults to
+`~/.pi/agent`. Override it with `environment.PI_CODING_AGENT_DIR`.
 
-Use environment references (as above) or command references for credentials:
-literal secrets enter the world-readable Nix store. Stdio executables need a
-`PATH` entry or absolute Nix package path; jailed setups must expose their
-dependencies.
+Declared values win. Other servers, fields and top-level settings stay put.
+Removing a declaration won't delete the saved value. An empty `{ }` leaves
+the file untouched.
+
+Literal secrets end up in the world-readable Nix store. Use environment
+references like `DOCS_TOKEN` above or command references instead.
+
+For stdio servers, put the executable on `PATH` or use an absolute Nix package
+path. If you use the jail, expose the server's dependencies there too.
 
 ### Jail
 
@@ -209,15 +210,14 @@ bubblewrap sandbox:
 programs.pi.coding-agent.jail.enable = true;
 ```
 
-By default, the jail has network access and a writable current directory. On
-NixOS-WSL, WSL's generated `/mnt/wsl/resolv.conf` is also exposed so DNS works
-inside the jail. Pi's `PI_CODING_AGENT_DIR` (defaulting to `~/.pi/agent`) is
-always mounted read-write, even when custom permissions are used. The rest of
-the real home directory and host tools outside the package closure remain
-inaccessible.
+By default, the jail has network access and a writable working directory.
+On NixOS-WSL it also exposes WSL's generated `/mnt/wsl/resolv.conf` for DNS.
 
-Use `jail.extraPermissions` to expose additional tools or files without
-replacing the defaults:
+The jail always mounts `PI_CODING_AGENT_DIR` (normally `~/.pi/agent`)
+read-write, even with custom permissions. Other home files and host tools
+outside the package closure are not exposed by default.
+
+Use `jail.extraPermissions` to expose more tools or files:
 
 ```nix
 programs.pi.coding-agent.jail.extraPermissions = combinators: with combinators; [
@@ -233,9 +233,8 @@ programs.pi.coding-agent.jail.extraPermissions = combinators: with combinators; 
 ];
 ```
 
-`add-pkg-deps` is the preferred way to provide compilers, language runtimes,
-build tools, and other commands. Each package's `bin` directory is added to
-`PATH`, and the package's runtime closure is made available inside the jail.
+For compilers, runtimes and other tools, prefer `add-pkg-deps`. It adds each
+package's `bin` directory to `PATH` and exposes its runtime closure in the jail.
 
 To replace the defaults, set `jail.permissions` instead. For example,
 `jail.permissions = c: [ c.mount-cwd ];` keeps the working directory writable
@@ -247,7 +246,7 @@ if Pi does not redraw after you resize a window or pane.
 
 ### Selecting the Bun package
 
-The NixOS/Home Manager modules still default to the npm-built package. To opt into the Bun-built variant, set `package` explicitly:
+NixOS and Home Manager use the npm build by default. To use Bun instead:
 
 ```nix
 { inputs, pkgs, ... }:
@@ -258,7 +257,8 @@ The NixOS/Home Manager modules still default to the npm-built package. To opt in
 
 ## Options
 
-Common options under `programs.pi.coding-agent` / `pi.coding-agent` are listed below. See the [full option reference](https://lukasl-dev.github.io/pi.nix/) for details:
+Common options under `programs.pi.coding-agent` or `pi.coding-agent`
+([full option reference](https://lukasl-dev.github.io/pi.nix/)):
 
 - `enable`
 - `package`
@@ -276,15 +276,15 @@ Common options under `programs.pi.coding-agent` / `pi.coding-agent` are listed b
 - `settings`
 - `mcp`
 
-Generate the complete option reference in Markdown or HTML with:
+Build the reference locally:
 
 ```sh
 nix build .#docs-md
 nix build .#docs-html
 ```
 
-The outputs are available at `result/index.md` and `result/index.html`,
-respectively.
+The Markdown build writes `result/index.md`; the HTML build writes
+`result/index.html`.
 
 ## Troubleshooting
 
@@ -292,17 +292,16 @@ respectively.
 
 On Linux, Pi may keep drawing at the old size after you resize its terminal
 window or tmux pane ([#23](https://github.com/lukasl-dev/pi.nix/issues/23)).
-Bubblewrap starts Pi in a separate terminal session with `--new-session`, so
-Pi does not receive the terminal's resize signal (`SIGWINCH`).
+By default, Bubblewrap starts Pi in a separate session (`--new-session`).
+Pi then misses the terminal's resize signal (`SIGWINCH`).
 
-Resize the window or pane before starting Pi, or restart Pi after resizing.
-This keeps Bubblewrap’s `--new-session` safeguard in place.
+To keep terminal isolation, resize the window or pane before starting Pi,
+or restart Pi after resizing.
 
 **Security trade-off:** `no-new-session` disables this
 [terminal isolation safeguard](https://github.com/containers/bubblewrap#limitations).
-On hosts that allow terminal input injection, jailed processes may then be able
-to inject input into the host terminal. Leave the default in place if you rely
-on that protection.
+If the host allows it, jailed processes could inject input into your terminal.
+Keep the default if you rely on that protection.
 
 To opt out and restore resize notifications, add this to your NixOS or Home
 Manager configuration with the jail enabled:
@@ -317,40 +316,50 @@ If you already set `jail.extraPermissions`, add `c.no-new-session` to that list.
 
 ## Maintenance
 
-Package and model updates run in separate daily workflows. The package workflow
-runs `nix run .#sync`, scans dependencies, and builds both packages. The model
-workflow runs `nix run .#regenerate-models` and builds both packages without
-security scans or npm auditing. Model refreshes use the packaged Pi version and
-committed locks, and may change only `ai/`. Package updates keep the existing
-catalogue; incompatible catalogue/source changes fail the builds before publication.
-`nix run .#update` remains a local convenience that runs both
-generators in sequence. Model-only changes also skip the ordinary CI security
-job; mixed changes do not.
+### Daily updates
 
-The workflows share a concurrency group, so they cannot run simultaneously.
-GitHub normally retains only one pending run in a group: a newer pending run
-can replace an older one, even across these workflows. This is not a durable
-queue. Each run checks out the current default branch; if it advances during
-validation, publication fails and the update must be rerun. Version changes
-retain the existing upstream-version tag convention.
+Two workflows run daily. Both build the npm and Bun packages before publishing:
 
-Temporary upstream workarounds live in `patch.nix`. The updater applies them
-before regenerating the npm and Bun lockfiles; both package builds apply the
-same workarounds and use the committed lockfiles without network access. Remove
-each workaround when upstream fixes it.
+- **Packages:** `nix run .#sync` updates the package. The workflow refreshes
+  the model catalogue only when the upstream version changes, then scans
+  dependencies before building. An incompatible catalogue fails the build.
+- **Models:** `nix run .#regenerate-models` uses the packaged Pi version and
+  committed locks. Only `ai/` may change. This workflow skips security scans
+  and npm auditing. Regular CI also skips its security job for model-only
+  changes, but not for mixed changes.
 
-Both builders compile with the full workspace dependencies, then pack the public
-workspace packages and install only the coding agent's runtime dependency tree.
-The runtime lock lives in `coding-agent/install-lock/` and is generated by
-upstream's install-lock generator from our updated npm workspace lock. npm
-assembles this offline runtime tree for both variants; the Bun variant still
-compiles and runs with Bun. Development tools and example-extension dependencies
-are not installed, but package documentation, examples and assets are retained.
+Locally, `nix run .#update` runs both generators in sequence.
 
-The updater repairs both locks with `npm audit fix` and `bun audit fix` before
-generating their dependency caches. npm allows unresolved advisories; Bun allows
-only the documented workspace exceptions in `osv-scanner-workspace.toml`. Bun
-fixes that rewrite package manifests require an explicit source patch, since
-builds do not use the audit-modified copies. Separate blocking
-scans check the runtime and both workspace locks; build/example-only exceptions
-never apply to runtime.
+The workflows share a concurrency group. Only one run can execute at a time,
+and GitHub normally keeps just one pending run. A newer run can displace a
+pending run from either workflow.
+
+Each run checks out the current default branch. If the branch advances during
+validation, publication fails. Rerun the update. Version bumps use the upstream
+version as the Git tag.
+
+### Patches and lockfiles
+
+The updater applies the workarounds in `patch.nix` before regenerating the npm
+and Bun lockfiles. Both builds apply the same patches and use the committed
+locks offline. Remove each workaround once upstream fixes it.
+
+Before generating dependency caches, the updater runs `npm audit fix` and
+`bun audit fix`. npm tolerates unresolved advisories. Bun allows only the
+workspace exceptions in `osv-scanner-workspace.toml`. If a Bun fix changes a
+package manifest, patch the source explicitly. Builds don't use the copies
+modified by the audit.
+
+Separate scans of the runtime lock and both workspace locks block publication
+on failure. Exceptions for build tools or examples never apply to the runtime.
+
+### Runtime dependencies
+
+Both builders compile with the full workspace dependencies, then pack the
+public workspace packages. Upstream's install-lock generator derives the
+runtime lock in `coding-agent/install-lock/` from our updated npm workspace lock.
+
+For both builds, npm installs only the coding agent's runtime dependencies
+offline. The Bun variant still compiles and runs with Bun. Both packages keep
+the docs, examples and assets, but omit development tools and dependencies
+needed only by example extensions.
