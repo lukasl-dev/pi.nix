@@ -242,6 +242,9 @@ To replace the defaults, set `jail.permissions` instead. For example,
 without granting network access. If you set both options, pi appends
 `jail.extraPermissions` to your custom list.
 
+See [Terminal resizing with the jail enabled](#terminal-resizing-with-the-jail-enabled)
+if Pi does not redraw after you resize a window or pane.
+
 ### Selecting the Bun package
 
 The NixOS/Home Manager modules still default to the npm-built package. To opt into the Bun-built variant, set `package` explicitly:
@@ -282,6 +285,19 @@ nix build .#docs-html
 
 The outputs are available at `result/index.md` and `result/index.html`,
 respectively.
+
+## Troubleshooting
+
+### Terminal resizing with the jail enabled
+
+On Linux, Pi may keep drawing at the old size after you resize its terminal
+window or tmux pane ([#23](https://github.com/lukasl-dev/pi.nix/issues/23)).
+Bubblewrap starts Pi in a separate terminal session with `--new-session`, so
+Pi does not receive the terminal's resize signal (`SIGWINCH`).
+
+Resize the window or pane before starting Pi, or restart Pi after resizing.
+Keep `--new-session` enabled: it is a
+[terminal isolation safeguard](https://github.com/containers/bubblewrap#limitations).
 
 ## Maintenance
 
