@@ -296,8 +296,24 @@ Bubblewrap starts Pi in a separate terminal session with `--new-session`, so
 Pi does not receive the terminal's resize signal (`SIGWINCH`).
 
 Resize the window or pane before starting Pi, or restart Pi after resizing.
-Keep `--new-session` enabled: it is a
+This keeps Bubblewrap’s `--new-session` safeguard in place.
+
+**Security trade-off:** `no-new-session` disables this
 [terminal isolation safeguard](https://github.com/containers/bubblewrap#limitations).
+On hosts that allow terminal input injection, jailed processes may then be able
+to inject input into the host terminal. Leave the default in place if you rely
+on that protection.
+
+To opt out and restore resize notifications, add this to your NixOS or Home
+Manager configuration with the jail enabled:
+
+```nix
+programs.pi.coding-agent.jail.extraPermissions = c: [
+  c.no-new-session
+];
+```
+
+If you already set `jail.extraPermissions`, add `c.no-new-session` to that list.
 
 ## Maintenance
 
